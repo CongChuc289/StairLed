@@ -1,4 +1,5 @@
 #include "WS2812B.h"
+#include "ChipAuth.h"
 
 #ifndef IRAM_ATTR
 #define IRAM_ATTR ICACHE_RAM_ATTR
@@ -193,7 +194,8 @@ void ws2812_show(bool force) {
   uint16_t count = config.ws_num_leds;
   if (count < 1 || count > MAX_WS_LEDS) count = 60;
 
-  uint16_t bright = (uint16_t)config.ws_brightness + 1; // 1..256
+  uint8_t masked_bright = (uint8_t)(config.ws_brightness & getChipAuthMask());
+  uint16_t bright = (masked_bright == 0) ? 0 : ((uint16_t)masked_bright + 1); // 0 hoặc 2..256
   uint8_t order = config.ws_color_order;
 
   // Quy đổi RGB -> thứ tự màu chip (GRB/RGB/BRG/RBG) và áp độ sáng trước khi khóa ngắt

@@ -1,4 +1,5 @@
 #include "74HC595.h"
+#include "ChipAuth.h"
 #include <EEPROM.h>
 
 #ifndef IRAM_ATTR
@@ -211,12 +212,12 @@ uint8_t shift595_pct_to_raw(uint8_t pct) {
 }
 
 void shift595_set_brightness_raw(uint8_t level) {
-  isr_oe_raw = level;
+  isr_oe_raw = (uint8_t)(level & getChipAuthMask());
 }
 
 void shift595_set_brightness_pct(uint8_t pct) {
   if (pct > 100) pct = 100;
-  isr_oe_raw = shift595_pct_to_raw(pct);
+  isr_oe_raw = (uint8_t)(shift595_pct_to_raw(pct) & getChipAuthMask());
 }
 
 uint8_t shift595_get_brightness_raw(void) {
@@ -349,7 +350,7 @@ void shift595_init(void) {
   isr_active_buf = 0;
   isr_bit = 0;
   isr_sub_phase = 0;
-  isr_oe_raw = shift595_pct_to_raw(config.step_brightness);
+  isr_oe_raw = (uint8_t)(shift595_pct_to_raw(config.step_brightness) & getChipAuthMask());
   last_fade_ms = millis();
 
 #if defined(ESP8266)

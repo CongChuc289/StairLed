@@ -1,6 +1,7 @@
 #include <ESP8266WiFi.h>
 #include <ESP8266WebServer.h>
 #include <DNSServer.h>
+#include "ChipAuth.h"
 #include "74HC595.h"
 #include "WS2812B.h"
 #include "webpage.h"
@@ -133,9 +134,36 @@ void setup() {
   Serial.println(F("  SMART STAIR LED CONTROLLER (STABLE 24/7)"));
   Serial.println(F("=========================================="));
 
+  // Khóa ngay các chân điều khiển LED trước khi xác thực phần cứng (chống nháy LED khi khởi động)
+  pinMode(PIN_OE, OUTPUT);
+  digitalWrite(PIN_OE, OE_ACTIVE_LOW ? HIGH : LOW);
+  pinMode(PIN_LAT, OUTPUT);
+  pinMode(PIN_CLK, OUTPUT);
+  pinMode(PIN_DATA, OUTPUT);
+  digitalWrite(PIN_LAT, LOW);
+  digitalWrite(PIN_CLK, LOW);
+  digitalWrite(PIN_DATA, LOW);
+  pinMode(LED_3Day, OUTPUT);
+  digitalWrite(LED_3Day, LOW);
+
   // Cấu hình chân nút bấm & cảm biến tiệm cận
   pinMode(PIN_SS1, INPUT_PULLUP);
   pinMode(PIN_SS2, INPUT_PULLUP);
+
+  // XÁC THỰC ĐỊA CHỈ MAC & CHIP_ID MỘT LẦN KHI KHỞI ĐỘNG (GIỐNG LedPhaoHoa)
+  // Thực hiện TRƯỚC khi bật Timer1 BCM & WiFi -> nếu sai MAC/Chip_ID thì dừng vĩnh viễn!
+  chipAuthMask = verifyChipAuthAtBoot();
+  if (chipAuthMask != 0xFFU) {
+    Serial.println(F("[AUTH] Khoi dong that bai! Sai dia chi MAC hoac Chip ID."));
+    WiFi.mode(WIFI_OFF);
+    WiFi.forceSleepBegin();
+    while (true) {
+      ESP.wdtFeed();
+      yield();
+      delay(1000);
+    }
+  }
+  Serial.println(F("[AUTH] Xac thuc MAC + Chip ID thanh cong!"));
 
   // Khởi tạo EEPROM và nạp cấu hình
   eeprom_init_and_load();
@@ -1613,7 +1641,7 @@ bool isIpAddress(const char* str) {
 }
 
 // Bộ đệm tĩnh dùng chung cho phản hồi JSON API -> 0 bytes Stack, 0 cấp phát Heap động!
-static char api_json_buf[384];
+static char api_json_buf[400];
 
 // Xử lý Captive Portal chuyển hướng tự động khi kết nối vào mạng WiFi (Zero-allocation)
 bool handleCaptivePortal() {
@@ -1660,14 +1688,16 @@ void handleNotFound() {
 }
 
 void handleApiGetConfig() {
-  // Dùng static buffer (0 byte stack) và server.send() đúng chuẩn cho RAM buffer (tránh đọc nhầm PROGMEM)
-  snprintf_P(api_json_buf, sizeof(api_json_buf),
-    PSTR("{\"mode\":%u,\"number_step\":%u,\"t0\":%u,\"t1\":%u,\"t2\":%u,\"meteor_leds\":%u,"
+  bool authOk = (getChipAuthMask() == 0xFFU);
+  // Dùng static buffer + sendContent (0 byte stack, 0 byte copy String trên Heap)
+  int len = snprintf_P(api_json_buf, sizeof(api_json_buf),
+    PSTR("{\"chipAuth\":%s,\"mode\":%u,\"number_step\":%u,\"t0\":%u,\"t1\":%u,\"t2\":%u,\"meteor_leds\":%u,"
          "\"step_brightness\":%u,\"oe_fade\":%u,\"fade_time\":%u,"
          "\"ws_mode\":%u,\"ws_num_leds\":%u,\"ws_color_order\":%u,\"ws_brightness\":%u,"
          "\"ws_speed\":%u,\"ws_r\":%u,\"ws_g\":%u,\"ws_b\":%u,"
          "\"t0_step_on\":%u,\"t0_step_off\":%u,\"t1_hold\":%u,"
          "\"free_heap\":%u,\"max_block\":%u,\"heap_frag\":%u}"),
+    authOk ? "true" : "false",
     config.mode, config.number_step, config.t0, config.t1, config.t2, config.meteor_leds,
     config.step_brightness, config.oe_fade, config.fade_time,
     config.ws_mode, config.ws_num_leds, config.ws_color_order, config.ws_brightness,
@@ -1675,10 +1705,14 @@ void handleApiGetConfig() {
     config.t0, config.t1, config.t2,
     (unsigned int)ESP.getFreeHeap(), (unsigned int)ESP.getMaxFreeBlockSize(), ESP.getHeapFragmentation()
   );
+  if (len < 0) len = 0;
+  if ((size_t)len >= sizeof(api_json_buf)) len = (int)(sizeof(api_json_buf) - 1);
 
   server.sendHeader(F("Cache-Control"), F("no-store"));
   server.sendHeader(F("Connection"), F("close"));
-  server.send(200, F("application/json"), api_json_buf);
+  server.setContentLength((size_t)len);
+  server.send_P(200, PSTR("application/json"), PSTR(""));
+  server.sendContent(api_json_buf, (size_t)len);
 }
 
 // Áp dụng các tham số cấu hình từ chuỗi JSON vào RAM và phần cứng tức thì (không ghi Flash)
@@ -1757,6 +1791,11 @@ void applyConfigFromJson(const char* body) {
 
 // API chỉnh trực tiếp độ sáng OE / màu & hiệu ứng WS2812B thời gian thực (không ghi Flash, không cấp phát String thừa)
 void handleApiLive() {
+  if (getChipAuthMask() == 0x00U) {
+    server.sendHeader(F("Connection"), F("close"));
+    server.send_P(403, PSTR("application/json"), PSTR("{\"status\":\"unauthorized_chip\"}"));
+    return;
+  }
   if (server.hasArg(F("plain"))) {
     const String& bodyRef = server.arg(F("plain"));
     if (bodyRef.length() <= 512) {
@@ -1768,6 +1807,11 @@ void handleApiLive() {
 }
 
 void handleApiPostConfig() {
+  if (getChipAuthMask() == 0x00U) {
+    server.sendHeader(F("Connection"), F("close"));
+    server.send_P(403, PSTR("application/json"), PSTR("{\"status\":\"unauthorized_chip\"}"));
+    return;
+  }
   bool shouldReboot = false;
 
   if (server.hasArg(F("plain"))) {
@@ -1833,6 +1877,11 @@ void handleApiPostConfig() {
 }
 
 void handleApiTrigger() {
+  if (getChipAuthMask() == 0x00U) {
+    server.sendHeader(F("Connection"), F("close"));
+    server.send_P(403, PSTR("application/json"), PSTR("{\"status\":\"unauthorized_chip\"}"));
+    return;
+  }
   if (server.hasArg(F("plain"))) {
     const String& bodyRef = server.arg(F("plain"));
     if (bodyRef.length() <= 128) {
