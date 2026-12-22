@@ -7,7 +7,7 @@
 #include "webpage.h"
 
 // Bật/tắt log chi tiết từng bậc trên Serial (0: Tối ưu chạy 24/7 không nghẽn UART TX; 1: Debug từng bậc)
-#define ENABLE_VERBOSE_LOG 0
+#define ENABLE_VERBOSE_LOG 1
 #if ENABLE_VERBOSE_LOG
   #define VLOG_PRINTLN(x)   Serial.println(x)
   #define VLOG_PRINTF(...)  Serial.printf_P(__VA_ARGS__)
@@ -324,9 +324,9 @@ void loop() {
 //    Mức tín hiệu cố định phần cứng: Tín hiệu 1 (HIGH) khi có người
 // ====================================================================
 void handleSensorInputs() {
-  // Cố định mức tín hiệu phần cứng: Mức 1 (HIGH) khi phát hiện người
-  bool reading1 = (digitalRead(PIN_SS1) == HIGH);
-  bool reading2 = (digitalRead(PIN_SS2) == HIGH);
+  // Mức tín hiệu khi có người chỉnh riêng từng cảm biến trong 74HC595.h (SS1_ACTIVE_LEVEL / SS2_ACTIVE_LEVEL)
+  bool reading1 = (digitalRead(PIN_SS1) == SS1_ACTIVE_LEVEL);
+  bool reading2 = (digitalRead(PIN_SS2) == SS2_ACTIVE_LEVEL);
 
   unsigned long now = millis();
 

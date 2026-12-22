@@ -13,7 +13,13 @@
 #define PIN_SS1   12  // Cảm biến tiệm cận DƯỚI cầu thang - GPIO12
 #define PIN_SS2   14  // Cảm biến tiệm cận TRÊN cầu thang - GPIO14
 
-#define LED_3Day  1  // Chân Data LED 3 dây (WS2812B / WS2811 / SK6812 / UCS1903) - GPIO13
+// Mức tín hiệu KHI CÓ NGƯỜI của từng cảm biến (chỉnh riêng từng cái):
+//   LOW  : Cảm biến NPN thường mở (NPN-NO) nối thẳng vào chân ESP (kéo xuống GND khi có người)
+//   HIGH : Cảm biến NPN thường đóng (NPN-NC), hoặc qua opto/transistor đảo mức, hoặc cảm biến PNP
+#define SS1_ACTIVE_LEVEL  HIGH
+#define SS2_ACTIVE_LEVEL  HIGH
+
+#define LED_3Day  13  // Chân Data LED 3 dây (WS2812B / WS2811 / SK6812 / UCS1903) - GPIO13
 
 // Cấu hình cực tính chân OE của 74HC595:
 //   1: Active LOW (mặc định chuẩn 74HC595: OE=LOW cho phép sáng, OE=HIGH tắt ngõ ra)
