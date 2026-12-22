@@ -39,7 +39,6 @@ const char webpage[] PROGMEM = R"rawliteral(
       border-bottom: 1px solid var(--border);
     }
     header h1 { font-size: 20px; color: #38bdf8; margin-bottom: 4px; }
-    header p { font-size: 12px; color: var(--text-muted); }
 
     .card {
       background: var(--card-bg);
@@ -117,32 +116,85 @@ const char webpage[] PROGMEM = R"rawliteral(
       font-weight: 600;
       font-family: monospace;
     }
-    input[type="range"] {
+
+    /* Bộ chỉnh số dạng ( - số + ) tiện dụng trên điện thoại */
+    .stepper {
+      display: flex;
+      align-items: center;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      height: 44px;
+    }
+    .step-btn {
+      width: 54px;
+      height: 100%;
+      border: none;
+      border-radius: 0;
+      background: #273549;
+      color: #38bdf8;
+      font-size: 22px;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 0;
+      flex-shrink: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+    .step-btn:hover { background: #334155; filter: none; }
+    .step-btn:active { background: var(--primary); color: #ffffff; transform: none; }
+    .step-mid {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      padding: 0 8px;
+    }
+    .step-input {
+      width: 84px;
+      background: transparent;
+      border: none;
+      color: #f8fafc;
+      font-size: 16px;
+      font-weight: 700;
+      font-family: monospace;
+      text-align: center;
+      outline: none;
+      -moz-appearance: textfield;
+    }
+    .step-input::-webkit-inner-spin-button,
+    .step-input::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    .step-unit {
+      font-size: 13px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    /* Thanh chọn nhanh dải màu cầu vồng (Hue) */
+    #ws_hue {
       width: 100%;
-      height: 6px;
-      background: #334155;
-      border-radius: 3px;
+      height: 12px;
+      border-radius: 6px;
       outline: none;
       -webkit-appearance: none;
-    }
-    input[type="range"]::-webkit-slider-thumb {
-      -webkit-appearance: none;
-      width: 22px;
-      height: 22px;
-      border-radius: 50%;
-      background: #38bdf8;
-      cursor: pointer;
-      box-shadow: 0 0 6px rgba(56, 189, 248, 0.5);
-      border: 2px solid #f8fafc;
-    }
-    #ws_hue {
-      height: 10px;
-      border-radius: 6px;
       background: linear-gradient(90deg, #ff0000, #ffff00, #00ff00, #00ffff, #0000ff, #ff00ff, #ff0000);
     }
-    #ws_r_sl { background: linear-gradient(90deg, #1e293b, #ef4444); }
-    #ws_g_sl { background: linear-gradient(90deg, #1e293b, #22c55e); }
-    #ws_b_sl { background: linear-gradient(90deg, #1e293b, #3b82f6); }
+    #ws_hue::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #ffffff;
+      cursor: pointer;
+      box-shadow: 0 0 6px rgba(0, 0, 0, 0.55);
+      border: 3px solid #38bdf8;
+    }
 
     select {
       width: 100%;
@@ -198,7 +250,7 @@ const char webpage[] PROGMEM = R"rawliteral(
     .switch input:checked + .slider-sw { background-color: #10b981; }
     .switch input:checked + .slider-sw:before { transform: translateX(20px); }
 
-    /* Hộp chỉnh màu sắc LED viền trực quan (tương thích 100% Captive Portal iOS/Android) */
+    /* Hộp chọn màu LED viền gọn gàng (chỉ giữ chọn nhanh + dải màu Hue) */
     .color-box {
       background: #0f172a;
       border: 1px solid var(--border);
@@ -223,7 +275,6 @@ const char webpage[] PROGMEM = R"rawliteral(
       font-weight: 700;
       font-family: monospace;
       color: #0f172a;
-      text-shadow: 0 1px 2px rgba(255,255,255,0.65);
     }
     input[type="color"] {
       width: 48px;
@@ -249,18 +300,12 @@ const char webpage[] PROGMEM = R"rawliteral(
       transition: transform 0.12s, border-color 0.12s;
     }
     .swatch:hover, .swatch:active { transform: scale(1.08); border-color: #fff; }
-    .rgb-grid {
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: 8px;
-      margin-top: 10px;
-    }
-    .rgb-item-head {
+    .hue-head {
       display: flex;
       justify-content: space-between;
       font-size: 12px;
       color: var(--text-muted);
-      margin-bottom: 4px;
+      margin-bottom: 6px;
     }
 
     .toast {
@@ -368,11 +413,16 @@ const char webpage[] PROGMEM = R"rawliteral(
 
         <div class="form-group">
           <div class="form-label">
-            <span>Độ sáng LED bậc cầu thang (Chân OE):</span>
-            <span class="form-val" id="val-step_brightness">100 %</span>
+            <span>Độ sáng LED bậc cầu thang (5 - 100%):</span>
           </div>
-          <input type="range" id="step_brightness" name="step_brightness" min="5" max="100" step="1" value="100"
-                 oninput="updateRangeVal('step_brightness', ' %'); sendLiveUpdate();">
+          <div class="stepper">
+            <button type="button" class="step-btn" data-id="step_brightness" data-dir="-1">−</button>
+            <div class="step-mid">
+              <input type="number" class="step-input" id="step_brightness" name="step_brightness" min="5" max="100" step="5" value="100" data-live="1">
+              <span class="step-unit">%</span>
+            </div>
+            <button type="button" class="step-btn" data-id="step_brightness" data-dir="1">+</button>
+          </div>
         </div>
 
         <div class="form-group">
@@ -387,11 +437,16 @@ const char webpage[] PROGMEM = R"rawliteral(
 
         <div class="form-group" id="group-fade_time">
           <div class="form-label">
-            <span>Độ mềm mại sáng/tắt từng bậc (Fade):</span>
-            <span class="form-val" id="val-fade_time">500 ms</span>
+            <span>Độ mềm mại sáng/tắt từng bậc (100 - 1500 ms):</span>
           </div>
-          <input type="range" id="fade_time" name="fade_time" min="100" max="1500" step="50" value="500"
-                 oninput="updateRangeVal('fade_time', ' ms'); sendLiveUpdate();">
+          <div class="stepper">
+            <button type="button" class="step-btn" data-id="fade_time" data-dir="-1">−</button>
+            <div class="step-mid">
+              <input type="number" class="step-input" id="fade_time" name="fade_time" min="100" max="1500" step="50" value="500" data-live="1">
+              <span class="step-unit">ms</span>
+            </div>
+            <button type="button" class="step-btn" data-id="fade_time" data-dir="1">+</button>
+          </div>
         </div>
       </div>
 
@@ -423,53 +478,137 @@ const char webpage[] PROGMEM = R"rawliteral(
         <div id="settings-group">
           <div class="form-group" id="group-number_step">
             <div class="form-label">
-              <span>Số bậc cầu thang (tối đa 27 bậc):</span>
-              <span class="form-val" id="val-number_step">25</span>
+              <span>Số bậc cầu thang (1 - 27 bậc):</span>
             </div>
-            <input type="range" id="number_step" name="number_step" min="1" max="27" value="25" oninput="updateRangeVal('number_step', '')">
+            <div class="stepper">
+              <button type="button" class="step-btn" data-id="number_step" data-dir="-1">−</button>
+              <div class="step-mid">
+                <input type="number" class="step-input" id="number_step" name="number_step" min="1" max="27" step="1" value="25" data-live="0">
+                <span class="step-unit">bậc</span>
+              </div>
+              <button type="button" class="step-btn" data-id="number_step" data-dir="1">+</button>
+            </div>
           </div>
 
           <div class="form-group" id="group-meteor_leds" style="display: none;">
             <div class="form-label">
-              <span>Độ dài vệt sáng / sóng LED:</span>
-              <span class="form-val" id="val-meteor_leds">5 LED</span>
+              <span>Độ dài vệt sáng / sóng LED (1 - 15 LED):</span>
             </div>
-            <input type="range" id="meteor_leds" name="meteor_leds" min="1" max="15" value="5" oninput="updateRangeVal('meteor_leds', ' LED'); sendLiveUpdate();">
+            <div class="stepper">
+              <button type="button" class="step-btn" data-id="meteor_leds" data-dir="-1">−</button>
+              <div class="step-mid">
+                <input type="number" class="step-input" id="meteor_leds" name="meteor_leds" min="1" max="15" step="1" value="5" data-live="1">
+                <span class="step-unit">LED</span>
+              </div>
+              <button type="button" class="step-btn" data-id="meteor_leds" data-dir="1">+</button>
+            </div>
           </div>
 
           <div class="form-group" id="group-t0">
             <div class="form-label">
-              <span>Thời gian sáng mượt từng bậc / Tốc độ (t0):</span>
-              <span class="form-val" id="val-t0">180 ms</span>
+              <span>Thời gian sáng mượt từng bậc / Tốc độ t0 (20 - 1000 ms):</span>
             </div>
-            <input type="range" id="t0" name="t0" min="20" max="1000" step="10" value="180" oninput="updateRangeVal('t0', ' ms'); sendLiveUpdate();">
+            <div class="stepper">
+              <button type="button" class="step-btn" data-id="t0" data-dir="-1">−</button>
+              <div class="step-mid">
+                <input type="number" class="step-input" id="t0" name="t0" min="20" max="1000" step="10" value="180" data-live="1">
+                <span class="step-unit">ms</span>
+              </div>
+              <button type="button" class="step-btn" data-id="t0" data-dir="1">+</button>
+            </div>
           </div>
 
           <div class="form-group" id="group-t1">
             <div class="form-label">
-              <span>Thời gian tắt mượt từng bậc (t1):</span>
-              <span class="form-val" id="val-t1">180 ms</span>
+              <span>Thời gian tắt mượt từng bậc t1 (20 - 1000 ms):</span>
             </div>
-            <input type="range" id="t1" name="t1" min="20" max="1000" step="10" value="180" oninput="updateRangeVal('t1', ' ms'); sendLiveUpdate();">
+            <div class="stepper">
+              <button type="button" class="step-btn" data-id="t1" data-dir="-1">−</button>
+              <div class="step-mid">
+                <input type="number" class="step-input" id="t1" name="t1" min="20" max="1000" step="10" value="180" data-live="1">
+                <span class="step-unit">ms</span>
+              </div>
+              <button type="button" class="step-btn" data-id="t1" data-dir="1">+</button>
+            </div>
           </div>
 
           <div class="form-group" id="group-t2">
             <div class="form-label">
-              <span>Thời gian sáng sau khi rời cầu thang (t2):</span>
-              <span class="form-val" id="val-t2">5.0 s</span>
+              <span>Thời gian sáng sau khi rời cầu thang t2 (0.5 - 30.0 s):</span>
             </div>
-            <input type="range" id="t2" name="t2" min="500" max="30000" step="500" value="5000" oninput="updateHoldVal()">
+            <div class="stepper">
+              <button type="button" class="step-btn" data-id="t2_sec" data-dir="-1">−</button>
+              <div class="step-mid">
+                <input type="number" class="step-input" id="t2_sec" min="0.5" max="30.0" step="0.5" value="5.0" data-dec="1" data-live="0">
+                <span class="step-unit">giây</span>
+              </div>
+              <button type="button" class="step-btn" data-id="t2_sec" data-dir="1">+</button>
+            </div>
           </div>
         </div>
 
         <div id="mode-notice" style="display: none; padding: 12px 14px; background: rgba(56, 189, 248, 0.1); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 8px; margin-bottom: 6px; font-size: 13px; color: #93c5fd; line-height: 1.5; text-align: center;"></div>
       </div>
 
-      <!-- Thẻ 4: Cấu hình LED chạy viền WS2812B / tương tự -->
+      <!-- Thẻ 4: Cấu hình LED chạy viền -->
       <div class="card">
         <div class="card-title">
-          <span>🌈 LED Chạy Viền (WS2812B / 3 Dây)</span>
+          <span>🌈 Cấu Hình LED Chạy Viền</span>
           <span class="live-badge">Chỉnh màu trực tiếp</span>
+        </div>
+
+        <div id="ws-top-settings" style="margin-bottom: 15px;">
+          <div class="form-group">
+            <label class="form-label">Loại chip LED / Thứ tự màu</label>
+            <select id="ws_color_order" name="ws_color_order" onchange="sendLiveUpdate()">
+              <option value="0">GRB — WS2812B / SK6812 / WS2813 / WS2815</option>
+              <option value="1">RGB — WS2811 / UCS1903 / SM16703</option>
+              <option value="2">BRG — Dây LED 12V WS2811 (hệ BRG)</option>
+              <option value="3">RBG — Biến thể RBG khác</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <div class="form-label">
+              <span>Số mắt LED chạy viền (1 - 300 LED):</span>
+            </div>
+            <div class="stepper">
+              <button type="button" class="step-btn" data-id="ws_num_leds" data-dir="-1">−</button>
+              <div class="step-mid">
+                <input type="number" class="step-input" id="ws_num_leds" name="ws_num_leds" min="1" max="300" step="1" value="60" data-live="1">
+                <span class="step-unit">LED</span>
+              </div>
+              <button type="button" class="step-btn" data-id="ws_num_leds" data-dir="1">+</button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <div class="form-label">
+              <span>Độ sáng LED chạy viền (0 - 100%):</span>
+            </div>
+            <div class="stepper">
+              <button type="button" class="step-btn" data-id="ws_brightness_pct" data-dir="-1">−</button>
+              <div class="step-mid">
+                <input type="number" class="step-input" id="ws_brightness_pct" min="0" max="100" step="5" value="78" data-live="1">
+                <span class="step-unit">%</span>
+              </div>
+              <button type="button" class="step-btn" data-id="ws_brightness_pct" data-dir="1">+</button>
+            </div>
+          </div>
+
+          <div class="form-group" id="group-ws_speed">
+            <div class="form-label">
+              <span>Tốc độ hiệu ứng viền (10 - 100):</span>
+            </div>
+            <div class="stepper">
+              <button type="button" class="step-btn" data-id="ws_speed" data-dir="-1">−</button>
+              <div class="step-mid">
+                <input type="number" class="step-input" id="ws_speed" name="ws_speed" min="10" max="100" step="5" value="50" data-live="1">
+                <span class="step-unit">mức</span>
+              </div>
+              <button type="button" class="step-btn" data-id="ws_speed" data-dir="1">+</button>
+            </div>
+          </div>
         </div>
 
         <div class="form-group">
@@ -491,97 +630,42 @@ const char webpage[] PROGMEM = R"rawliteral(
           </select>
         </div>
 
-        <div id="ws-settings-group">
-          <!-- Bộ chọn màu sắc LED viền WS2812B -->
-          <div class="form-group" id="group-ws_color">
-            <div class="form-label">
-              <span>🎨 Chỉnh màu sắc LED viền WS2812B:</span>
-              <span class="form-val" id="val-ws_color">#FFB432</span>
-            </div>
-            <div class="color-box">
-              <div class="color-preview-bar">
-                <div class="color-preview-chip" id="ws-color-preview" style="background:#ffb432;">RGB(255, 180, 50)</div>
-                <input type="color" id="ws_color" value="#ffb432" title="Chọn màu" oninput="onColorInputChange()">
-              </div>
-
-              <!-- 12 màu chọn nhanh 1 chạm -->
-              <div class="swatch-grid">
-                <div class="swatch" style="background:#ffb432" title="Vàng ấm" onclick="setRgbColor(255,180,50)"></div>
-                <div class="swatch" style="background:#ffe4b5" title="Trắng ấm" onclick="setRgbColor(255,228,181)"></div>
-                <div class="swatch" style="background:#ffffff" title="Trắng tinh" onclick="setRgbColor(255,255,255)"></div>
-                <div class="swatch" style="background:#ef4444" title="Đỏ" onclick="setRgbColor(255,20,20)"></div>
-                <div class="swatch" style="background:#f97316" title="Cam" onclick="setRgbColor(255,100,0)"></div>
-                <div class="swatch" style="background:#facc15" title="Vàng tươi" onclick="setRgbColor(255,220,0)"></div>
-                <div class="swatch" style="background:#22c55e" title="Xanh lá" onclick="setRgbColor(0,235,60)"></div>
-                <div class="swatch" style="background:#14b8a6" title="Xanh ngọc" onclick="setRgbColor(0,220,180)"></div>
-                <div class="swatch" style="background:#38bdf8" title="Xanh băng" onclick="setRgbColor(30,190,255)"></div>
-                <div class="swatch" style="background:#2563eb" title="Xanh dương" onclick="setRgbColor(20,80,255)"></div>
-                <div class="swatch" style="background:#a855f7" title="Tím" onclick="setRgbColor(180,40,255)"></div>
-                <div class="swatch" style="background:#ec4899" title="Hồng" onclick="setRgbColor(255,30,150)"></div>
-              </div>
-
-              <!-- Thanh kéo dải màu cầu vồng (Hue 0..360) -->
-              <div style="margin-bottom: 10px;">
-                <div class="rgb-item-head">
-                  <span>Thanh chọn nhanh theo dải màu (Hue):</span>
-                  <span id="val-ws_hue" style="color:#38bdf8;font-family:monospace;">38°</span>
-                </div>
-                <input type="range" id="ws_hue" min="0" max="360" value="38" oninput="onHueSlide()">
-              </div>
-
-              <!-- 3 thanh trượt R / G / B chi tiết -->
-              <div class="rgb-grid">
-                <div>
-                  <div class="rgb-item-head"><span>Đỏ (Red):</span><span id="val-ws_r" style="color:#f87171;font-family:monospace;">255</span></div>
-                  <input type="range" id="ws_r_sl" min="0" max="255" value="255" oninput="onRgbSliderChange()">
-                </div>
-                <div>
-                  <div class="rgb-item-head"><span>Xanh lá (Green):</span><span id="val-ws_g" style="color:#4ade80;font-family:monospace;">180</span></div>
-                  <input type="range" id="ws_g_sl" min="0" max="255" value="180" oninput="onRgbSliderChange()">
-                </div>
-                <div>
-                  <div class="rgb-item-head"><span>Xanh dương (Blue):</span><span id="val-ws_b" style="color:#60a5fa;font-family:monospace;">50</span></div>
-                  <input type="range" id="ws_b_sl" min="0" max="255" value="50" oninput="onRgbSliderChange()">
-                </div>
-              </div>
-            </div>
+        <!-- Bộ chọn màu sắc LED viền (chỉ giữ chọn nhanh + thanh dải màu Hue) -->
+        <div class="form-group" id="group-ws_color">
+          <div class="form-label">
+            <span>🎨 Chọn màu sắc LED chạy viền:</span>
+            <span class="form-val" id="val-ws_color">#FFB432</span>
           </div>
-
-          <div class="form-group">
-            <label class="form-label">Loại chip LED / Thứ tự màu</label>
-            <select id="ws_color_order" name="ws_color_order" onchange="sendLiveUpdate()">
-              <option value="0">GRB — WS2812B / SK6812 / WS2813 / WS2815</option>
-              <option value="1">RGB — WS2811 / UCS1903 / SM16703</option>
-              <option value="2">BRG — Dây LED 12V WS2811 (hệ BRG)</option>
-              <option value="3">RBG — Biến thể RBG khác</option>
-            </select>
-          </div>
-
-          <div class="form-group">
-            <div class="form-label">
-              <span>Số mắt LED chạy viền (1 - 300 LED):</span>
-              <span class="form-val" id="val-ws_num_leds">60 LED</span>
+          <div class="color-box">
+            <div class="color-preview-bar">
+              <div class="color-preview-chip" id="ws-color-preview" style="background:#ffb432;">#FFB432</div>
+              <input type="color" id="ws_color" value="#ffb432" title="Chọn màu" oninput="onColorInputChange()">
             </div>
-            <input type="range" id="ws_num_leds" name="ws_num_leds" min="1" max="300" step="1" value="60"
-                   oninput="updateRangeVal('ws_num_leds', ' LED'); sendLiveUpdate();">
-          </div>
 
-          <div class="form-group">
-            <div class="form-label">
-              <span>Độ sáng LED chạy viền:</span>
-              <span class="form-val" id="val-ws_brightness">78 %</span>
+            <!-- 12 màu chọn nhanh 1 chạm -->
+            <div class="swatch-grid">
+              <div class="swatch" style="background:#ffb432" title="Vàng ấm" onclick="setRgbColor(255,180,50)"></div>
+              <div class="swatch" style="background:#ffe4b5" title="Trắng ấm" onclick="setRgbColor(255,228,181)"></div>
+              <div class="swatch" style="background:#ffffff" title="Trắng tinh" onclick="setRgbColor(255,255,255)"></div>
+              <div class="swatch" style="background:#ef4444" title="Đỏ" onclick="setRgbColor(255,20,20)"></div>
+              <div class="swatch" style="background:#f97316" title="Cam" onclick="setRgbColor(255,100,0)"></div>
+              <div class="swatch" style="background:#facc15" title="Vàng tươi" onclick="setRgbColor(255,220,0)"></div>
+              <div class="swatch" style="background:#22c55e" title="Xanh lá" onclick="setRgbColor(0,235,60)"></div>
+              <div class="swatch" style="background:#14b8a6" title="Xanh ngọc" onclick="setRgbColor(0,220,180)"></div>
+              <div class="swatch" style="background:#38bdf8" title="Xanh băng" onclick="setRgbColor(30,190,255)"></div>
+              <div class="swatch" style="background:#2563eb" title="Xanh dương" onclick="setRgbColor(20,80,255)"></div>
+              <div class="swatch" style="background:#a855f7" title="Tím" onclick="setRgbColor(180,40,255)"></div>
+              <div class="swatch" style="background:#ec4899" title="Hồng" onclick="setRgbColor(255,30,150)"></div>
             </div>
-            <input type="range" id="ws_brightness" name="ws_brightness" min="0" max="255" step="1" value="200"
-                   oninput="updateWsBrightVal(); sendLiveUpdate();">
-          </div>
 
-          <div class="form-group" id="group-ws_speed">
-            <div class="form-label">
-              <span>Tốc độ hiệu ứng viền:</span>
-              <span class="form-val" id="val-ws_speed">50</span>
+            <!-- Thanh chọn nhanh dải màu (Hue 0..360) -->
+            <div>
+              <div class="hue-head">
+                <span>Thanh chọn nhanh dải màu:</span>
+                <span id="val-ws_hue" style="color:#38bdf8;font-family:monospace;">38°</span>
+              </div>
+              <input type="range" id="ws_hue" min="0" max="360" value="38" oninput="onHueSlide()">
             </div>
-            <input type="range" id="ws_speed" name="ws_speed" min="10" max="100" step="5" value="50"
-                   oninput="updateRangeVal('ws_speed', ''); sendLiveUpdate();">
           </div>
         </div>
       </div>
@@ -619,6 +703,7 @@ const char webpage[] PROGMEM = R"rawliteral(
     let liveTimer = null;
     let liveInFlight = false;
     let liveDirty = false;
+    let curWsR = 255, curWsG = 180, curWsB = 50;
 
     function showToast(msg, isError = false) {
       const t = document.getElementById('toast');
@@ -627,18 +712,64 @@ const char webpage[] PROGMEM = R"rawliteral(
       setTimeout(() => { t.className = 'toast'; }, 2400);
     }
 
-    function updateRangeVal(id, suffix) {
-      document.getElementById('val-' + id).innerText = document.getElementById(id).value + suffix;
+    function clampStepInput(el) {
+      const min = parseFloat(el.min);
+      const max = parseFloat(el.max);
+      const dec = parseInt(el.dataset.dec || '0');
+      let v = parseFloat(el.value);
+      if (isNaN(v)) v = min;
+      if (v < min) v = min;
+      if (v > max) v = max;
+      el.value = dec > 0 ? v.toFixed(dec) : String(Math.round(v));
+      return parseFloat(el.value);
     }
 
-    function updateHoldVal() {
-      const ms = parseInt(document.getElementById('t2').value);
-      document.getElementById('val-t2').innerText = (ms / 1000).toFixed(1) + ' s';
+    function adjustStepper(id, dir) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const min = parseFloat(el.min);
+      const max = parseFloat(el.max);
+      const step = parseFloat(el.step) || 1;
+      const dec = parseInt(el.dataset.dec || '0');
+      let v = parseFloat(el.value);
+      if (isNaN(v)) v = min;
+      v = Math.min(max, Math.max(min, v + dir * step));
+      el.value = dec > 0 ? v.toFixed(dec) : String(Math.round(v));
+      if (el.dataset.live === '1') sendLiveUpdate();
     }
 
-    function updateWsBrightVal() {
-      const v = parseInt(document.getElementById('ws_brightness').value);
-      document.getElementById('val-ws_brightness').innerText = Math.round((v / 255) * 100) + ' %';
+    // Gắn sự kiện bấm & nhấn giữ (auto-repeat) cho toàn bộ nút ( - số + )
+    function initSteppers() {
+      let holdTimeout = null;
+      let holdInterval = null;
+      const stopHold = () => {
+        if (holdTimeout) { clearTimeout(holdTimeout); holdTimeout = null; }
+        if (holdInterval) { clearInterval(holdInterval); holdInterval = null; }
+      };
+
+      document.querySelectorAll('.step-btn').forEach(btn => {
+        const id = btn.dataset.id;
+        const dir = parseInt(btn.dataset.dir);
+        const startHold = (e) => {
+          e.preventDefault();
+          stopHold();
+          adjustStepper(id, dir);
+          holdTimeout = setTimeout(() => {
+            holdInterval = setInterval(() => adjustStepper(id, dir), 85);
+          }, 360);
+        };
+        btn.addEventListener('pointerdown', startHold);
+        btn.addEventListener('pointerup', stopHold);
+        btn.addEventListener('pointerleave', stopHold);
+        btn.addEventListener('pointercancel', stopHold);
+      });
+
+      document.querySelectorAll('.step-input').forEach(inp => {
+        inp.addEventListener('change', () => {
+          clampStepInput(inp);
+          if (inp.dataset.live === '1') sendLiveUpdate();
+        });
+      });
     }
 
     function rgbToHex(r, g, b) {
@@ -682,28 +813,22 @@ const char webpage[] PROGMEM = R"rawliteral(
     }
 
     function syncColorUI(r, g, b, skipHue) {
-      r = Math.max(0, Math.min(255, parseInt(r) || 0));
-      g = Math.max(0, Math.min(255, parseInt(g) || 0));
-      b = Math.max(0, Math.min(255, parseInt(b) || 0));
-      const hex = rgbToHex(r, g, b);
+      curWsR = Math.max(0, Math.min(255, parseInt(r) || 0));
+      curWsG = Math.max(0, Math.min(255, parseInt(g) || 0));
+      curWsB = Math.max(0, Math.min(255, parseInt(b) || 0));
+      const hex = rgbToHex(curWsR, curWsG, curWsB);
       document.getElementById('ws_color').value = hex;
-      document.getElementById('ws_r_sl').value = r;
-      document.getElementById('ws_g_sl').value = g;
-      document.getElementById('ws_b_sl').value = b;
-      document.getElementById('val-ws_r').innerText = r;
-      document.getElementById('val-ws_g').innerText = g;
-      document.getElementById('val-ws_b').innerText = b;
       document.getElementById('val-ws_color').innerText = hex.toUpperCase();
 
       const preview = document.getElementById('ws-color-preview');
-      preview.style.background = `rgb(${r},${g},${b})`;
-      preview.innerText = `RGB(${r}, ${g}, ${b})`;
-      const luma = 0.299 * r + 0.587 * g + 0.114 * b;
+      preview.style.background = `rgb(${curWsR},${curWsG},${curWsB})`;
+      preview.innerText = hex.toUpperCase();
+      const luma = 0.299 * curWsR + 0.587 * curWsG + 0.114 * curWsB;
       preview.style.color = luma > 135 ? '#0f172a' : '#f8fafc';
       preview.style.textShadow = luma > 135 ? 'none' : '0 1px 2px rgba(0,0,0,0.8)';
 
       if (!skipHue) {
-        const hue = rgbToHue(r, g, b);
+        const hue = rgbToHue(curWsR, curWsG, curWsB);
         document.getElementById('ws_hue').value = hue;
         document.getElementById('val-ws_hue').innerText = hue + '°';
       }
@@ -717,16 +842,6 @@ const char webpage[] PROGMEM = R"rawliteral(
     function onColorInputChange() {
       const rgb = hexToRgb(document.getElementById('ws_color').value);
       syncColorUI(rgb.r, rgb.g, rgb.b, false);
-      sendLiveUpdate();
-    }
-
-    function onRgbSliderChange() {
-      syncColorUI(
-        document.getElementById('ws_r_sl').value,
-        document.getElementById('ws_g_sl').value,
-        document.getElementById('ws_b_sl').value,
-        false
-      );
       sendLiveUpdate();
     }
 
@@ -747,7 +862,7 @@ const char webpage[] PROGMEM = R"rawliteral(
       if (mode === 2) {
         settingsGroup.style.display = 'none';
         notice.style.display = 'block';
-        notice.innerHTML = '💡 <strong>Chế độ Kiểm tra LED:</strong> Toàn bộ các bậc LED luôn sáng. Bạn có thể kéo thanh trượt <strong>Độ sáng chân OE</strong> ở trên để kiểm tra băm xung PWM.';
+        notice.innerHTML = '💡 <strong>Chế độ Kiểm tra LED:</strong> Toàn bộ các bậc LED luôn sáng. Bạn có thể bấm nút <strong>− / +</strong> ở mục <strong>Độ sáng LED bậc cầu thang</strong> phía trên để kiểm tra băm xung PWM.';
       } else if (mode === 9) {
         settingsGroup.style.display = 'none';
         notice.style.display = 'block';
@@ -770,29 +885,33 @@ const char webpage[] PROGMEM = R"rawliteral(
 
     function updateWsFields() {
       const wm = parseInt(document.getElementById('ws_mode').value);
-      document.getElementById('ws-settings-group').style.display = (wm === 0) ? 'none' : 'block';
+      const show = (wm !== 0);
+      document.getElementById('ws-top-settings').style.display = show ? 'block' : 'none';
+      document.getElementById('group-ws_color').style.display = show ? 'block' : 'none';
       document.getElementById('group-ws_speed').style.display = (wm >= 4) ? 'block' : 'none';
     }
 
     function collectPayload(rebootFlag) {
+      const t2Sec = clampStepInput(document.getElementById('t2_sec'));
+      const wsBrightPct = clampStepInput(document.getElementById('ws_brightness_pct'));
       return {
         mode: parseInt(document.getElementById('mode').value),
-        number_step: parseInt(document.getElementById('number_step').value),
-        meteor_leds: parseInt(document.getElementById('meteor_leds').value),
-        t0: parseInt(document.getElementById('t0').value),
-        t1: parseInt(document.getElementById('t1').value),
-        t2: parseInt(document.getElementById('t2').value),
-        step_brightness: parseInt(document.getElementById('step_brightness').value),
+        number_step: Math.round(clampStepInput(document.getElementById('number_step'))),
+        meteor_leds: Math.round(clampStepInput(document.getElementById('meteor_leds'))),
+        t0: Math.round(clampStepInput(document.getElementById('t0'))),
+        t1: Math.round(clampStepInput(document.getElementById('t1'))),
+        t2: Math.round(t2Sec * 1000),
+        step_brightness: Math.round(clampStepInput(document.getElementById('step_brightness'))),
         oe_fade: document.getElementById('oe_fade').checked ? 1 : 0,
-        fade_time: parseInt(document.getElementById('fade_time').value),
+        fade_time: Math.round(clampStepInput(document.getElementById('fade_time'))),
         ws_mode: parseInt(document.getElementById('ws_mode').value),
-        ws_num_leds: parseInt(document.getElementById('ws_num_leds').value),
+        ws_num_leds: Math.round(clampStepInput(document.getElementById('ws_num_leds'))),
         ws_color_order: parseInt(document.getElementById('ws_color_order').value),
-        ws_brightness: parseInt(document.getElementById('ws_brightness').value),
-        ws_speed: parseInt(document.getElementById('ws_speed').value),
-        ws_r: parseInt(document.getElementById('ws_r_sl').value),
-        ws_g: parseInt(document.getElementById('ws_g_sl').value),
-        ws_b: parseInt(document.getElementById('ws_b_sl').value),
+        ws_brightness: Math.round((wsBrightPct * 255) / 100),
+        ws_speed: Math.round(clampStepInput(document.getElementById('ws_speed'))),
+        ws_r: curWsR,
+        ws_g: curWsG,
+        ws_b: curWsB,
         reboot: rebootFlag ? 1 : 0
       };
     }
@@ -834,7 +953,8 @@ const char webpage[] PROGMEM = R"rawliteral(
           document.getElementById('meteor_leds').value = cfg.meteor_leds || 5;
           document.getElementById('t0').value = cfg.t0 || cfg.t0_step_on || 180;
           document.getElementById('t1').value = cfg.t1 || cfg.t0_step_off || 180;
-          document.getElementById('t2').value = cfg.t2 || cfg.t1_hold || 5000;
+          const t2Ms = cfg.t2 || cfg.t1_hold || 5000;
+          document.getElementById('t2_sec').value = (t2Ms / 1000).toFixed(1);
 
           document.getElementById('step_brightness').value = (cfg.step_brightness !== undefined) ? cfg.step_brightness : 100;
           document.getElementById('oe_fade').checked = (cfg.oe_fade === undefined) ? true : (cfg.oe_fade == 1);
@@ -843,7 +963,8 @@ const char webpage[] PROGMEM = R"rawliteral(
           document.getElementById('ws_mode').value = (cfg.ws_mode !== undefined) ? cfg.ws_mode : 1;
           document.getElementById('ws_num_leds').value = cfg.ws_num_leds || 60;
           document.getElementById('ws_color_order').value = (cfg.ws_color_order !== undefined) ? cfg.ws_color_order : 0;
-          document.getElementById('ws_brightness').value = (cfg.ws_brightness !== undefined) ? cfg.ws_brightness : 200;
+          const wsB = (cfg.ws_brightness !== undefined) ? cfg.ws_brightness : 200;
+          document.getElementById('ws_brightness_pct').value = Math.round((wsB / 255) * 100);
           document.getElementById('ws_speed').value = cfg.ws_speed || 50;
 
           syncColorUI(
@@ -853,17 +974,7 @@ const char webpage[] PROGMEM = R"rawliteral(
             false
           );
 
-          updateRangeVal('step_brightness', ' %');
-          updateRangeVal('fade_time', ' ms');
           updateFadeField();
-          updateRangeVal('number_step', '');
-          updateRangeVal('meteor_leds', ' LED');
-          updateRangeVal('t0', ' ms');
-          updateRangeVal('t1', ' ms');
-          updateHoldVal();
-          updateRangeVal('ws_num_leds', ' LED');
-          updateWsBrightVal();
-          updateRangeVal('ws_speed', '');
           updateVisibleFields();
           updateWsFields();
           const ramEl = document.getElementById('ram-status');
@@ -938,6 +1049,7 @@ const char webpage[] PROGMEM = R"rawliteral(
       }).catch(() => {});
     }
 
+    initSteppers();
     loadConfig();
   </script>
 </body>
